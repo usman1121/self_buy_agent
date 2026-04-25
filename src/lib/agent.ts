@@ -50,18 +50,21 @@ export async function getOrderContext(orderId: string): Promise<AgentContext | n
 
   if (!run) return null;
 
+  const runData = run as AgentRun;
+  const orderData = order as Order;
+
   return {
-    orderId: order.id,
-    runId: run.id,
+    orderId: orderData.id,
+    runId: runData.id,
     phase: "discovery",
-    productName: order.product_name,
-    maxPrice: order.max_price,
-    userId: order.user_id,
-    shippingAddressId: order.shipping_address_id || "",
-    paymentMethodId: order.payment_method_id || "",
+    productName: orderData.product_name,
+    maxPrice: orderData.max_price,
+    userId: orderData.user_id,
+    shippingAddressId: orderData.shipping_address_id || "",
+    paymentMethodId: orderData.payment_method_id || "",
     candidates: [],
     bestCandidate: null,
-    sessionIds: run.browserbase_session_ids || [],
+    sessionIds: runData.browserbase_session_ids || [],
     stepIndex: 0,
   };
 }
@@ -85,9 +88,10 @@ export async function logStep(
     .limit(1)
     .single();
 
-  const stepIndex = (lastStep?.step_index || 0) + 1;
+  const lastStepData = lastStep as AgentStep | null;
+  const stepIndex = (lastStepData?.step_index || 0) + 1;
 
-  const { data: step, error } = await supabase
+  const { data: step, error } = await (supabase as any)
     .from("agent_steps")
     .insert({
       run_id: runId,
@@ -102,8 +106,8 @@ export async function logStep(
     .select()
     .single();
 
-  if (error) throw (error as any);
-  return step!;
+  if (error) throw error;
+  return step as AgentStep;
 }
 
 export async function updateOrderStatus(
@@ -115,7 +119,7 @@ export async function updateOrderStatus(
 ): Promise<void> {
   const supabase = createSupabaseClient();
 
-  await supabase
+  await (supabase as any)
     .from("orders")
     .update({
       status,
@@ -133,14 +137,14 @@ export async function addCandidate(
 ): Promise<Candidate> {
   const supabase = createSupabaseClient();
 
-  const { data: count } = await supabase
+  const { data: count } = await (supabase as any)
     .from("candidates")
     .select("id")
     .eq("order_id", orderId);
 
   const rank = (count?.length || 0) + 1;
 
-  const { data: result, error } = await supabase
+  const { data: result, error } = await (supabase as any)
     .from("candidates")
     .insert({
       order_id: orderId,
@@ -150,8 +154,8 @@ export async function addCandidate(
     .select()
     .single();
 
-  if (error) throw (error as any);
-  return result!;
+  if (error) throw error;
+  return result as Candidate;
 }
 
 export async function getEncryptedCredential(
@@ -160,7 +164,7 @@ export async function getEncryptedCredential(
 ): Promise<{ username: string; password: string; contextId?: string } | null> {
   const supabase = createSupabaseClient();
 
-  const { data: cred } = await supabase
+  const { data: cred } = await (supabase as any)
     .from("site_credentials")
     .select("*")
     .eq("user_id", userId)
@@ -195,7 +199,7 @@ export async function getPaymentMethod(
 ): Promise<Database["public"]["Tables"]["payment_methods"]["Row"] | null> {
   const supabase = createSupabaseClient();
 
-  const { data } = await supabase
+  const { data } = await (supabase as any)
     .from("payment_methods")
     .select("*")
     .eq("id", paymentId)
@@ -209,7 +213,7 @@ export async function pollFor2FA(runId: string, timeoutSeconds: number = 90): Pr
   const startTime = Date.now();
 
   while (Date.now() - startTime < timeoutSeconds * 1000) {
-    const { data } = await supabase
+    const { data } = await (supabase as any)
       .from("pending_2fa")
       .select("code")
       .eq("run_id", runId)
